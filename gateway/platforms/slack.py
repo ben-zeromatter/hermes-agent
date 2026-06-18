@@ -929,6 +929,14 @@ class SlackAdapter(BasePlatformAdapter):
             import re as _re
 
             _slash_names = [name for name, _d, _h in slack_native_slashes()]
+            # Add workspace-unique entry-point aliases (e.g. ``/gir``) here so
+            # the Bolt regex matcher actually delivers the event to us. The
+            # subcommand-router branch in _handle_slash_command will then
+            # parse the first text word as the real command.
+            _entry_aliases = ["gir"]
+            for _alias in _entry_aliases:
+                if _alias not in _slash_names:
+                    _slash_names.append(_alias)
             if _slash_names:
                 _slash_pattern = _re.compile(
                     r"^/(?:" + "|".join(_re.escape(n) for n in _slash_names) + r")$"
@@ -3511,7 +3519,14 @@ class SlackAdapter(BasePlatformAdapter):
         if team_id and channel_id:
             self._channel_team[channel_id] = team_id
 
-        if slash_name in {"hermes", ""}:
+        # Subcommand-router branch: a single slash command that takes the real
+        # command as its first text argument, e.g. ``/hermes new``,
+        # ``/gir model claude-sonnet-4``. Slash names listed here are treated
+        # as entry points whose text is parsed against slack_subcommand_map().
+        # Add your own workspace-unique alias here when you rename the bot
+        # (e.g. ``/gir`` so co-workers can run their own Hermes apps in the
+        # same workspace without slash-command collisions).
+        if slash_name in {"hermes", "gir", ""}:
             # Legacy /hermes <subcommand> [args] routing + free-form questions.
             # Empty slash_name falls into this branch for backward compat
             # with any caller that didn't populate command["command"].
